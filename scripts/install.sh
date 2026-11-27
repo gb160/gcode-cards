@@ -17,7 +17,8 @@ git merge-base --is-ancestor "$SHA" origin/main || { echo "HEAD is not pushed to
 echo "== waiting for the build of ${SHA:0:7}"
 RUN=""
 for _ in $(seq 1 30); do
-  RUN=$(gh run list --repo "$REPO" --workflow build.yml --commit "$SHA" --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)
+  RUN=$(gh run list --repo "$REPO" --workflow build.yml --branch main --limit 20 --json databaseId,headSha \
+    --jq "map(select(.headSha == \"$SHA\")) | .[0].databaseId // empty" 2>/dev/null || true)
   [ -n "$RUN" ] && break
   sleep 5
 done
