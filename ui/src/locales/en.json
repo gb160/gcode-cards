@@ -42,7 +42,7 @@
   "gcode-cards.editor.name": "Name",
   "gcode-cards.editor.name-hint": "Lowercase letters, digits and hyphens. A name can't be changed later: to rename, create a copy and delete the old one.",
   "gcode-cards.editor.section": "Section",
-  "gcode-cards.editor.section-hint": "Optional. Groups the button under a heading in the Shortcuts card. A leading number, as in 1 Heating, sets the order.",
+  "gcode-cards.editor.section-hint": "Optional. Groups the button under a heading in the Quick actions card. A leading number, as in 1 Heating, sets the order.",
   "gcode-cards.editor.summary": "Summary",
   "gcode-cards.editor.steps": "G-code lines",
   "gcode-cards.editor.steps-hint": "One command per line. {tool} adds a Tool 1 to 8 picker, and {temp} and {cool} take that tool's filament temperature. {range} adds a number box limited to that range. {percent} adds a 0 to 100% dropdown that is sent as 0 to 255.",
