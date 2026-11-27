@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to attach the zip to a release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build
+        run: scripts/build.sh
+
+      - name: Keep the zip with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: gcode-cards-release
+          path: out/*-release.zip
+
+      # Pushing a tag like v0.12.1 publishes the zip as a GitHub release.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/*-release.zip out/gcode-cards-release.zip
+          gh release create "${GITHUB_REF_NAME}" out/gcode-cards-release.zip --title "${GITHUB_REF_NAME}" --generate-notes

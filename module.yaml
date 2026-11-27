@@ -1,0 +1,51 @@
+# G-code cards for the dashboard: a one-line G-code box and one-tap shortcuts.
+# A UI-only module: one browser bundle the host verifies and serves, no process.
+name: gcode-cards
+kind: asset
+version: 0.12.0
+license: MIT
+require:
+  core: ">=0.0.1-alpha.8"
+title: G-code cards
+summary: Dashboard cards to send a line of G-code, run your stored G-code shortcuts with one tap, and watch a Buddy3D camera live.
+codeowner: Gavin
+ui:
+  entry: ui/index.js
+  library: ">=0.0.1 <1.0.0"
+  contributes:
+    cards:
+      - id: gcode
+        title: G-code
+        description: Type a line of G-code and send it to a printer.
+        size: {w: 4, h: 3}
+        least: {w: 3, h: 2}
+        settings:
+          - key: printer
+            kind: printer
+            label: Printer
+      - id: macros
+        title: Shortcuts
+        description: "Stored G-code shortcuts as buttons, grouped by [Section] tags, with tool, number and % inputs. Tick Edit to change them."
+        size: {w: 4, h: 4}
+        least: {w: 3, h: 2}
+        settings:
+          - key: printer
+            kind: printer
+            label: Printer
+          - key: editable
+            kind: switch
+            label: Show the Edit box
+            default: true
+      - id: live
+        title: Live camera
+        description: The live WebRTC view of a Buddy3D camera, straight from the camera to your browser.
+        size: {w: 4, h: 4}
+        least: {w: 3, h: 3}
+        settings:
+          - key: camera
+            kind: camera
+            label: Camera
+          - key: autoplay
+            kind: switch
+            label: Start playing by itself
+            default: false
