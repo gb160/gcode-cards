@@ -11,7 +11,7 @@
   "gcode-cards.status.refused": "refused",
   "gcode-cards.status.not_attempted": "not attempted",
   "gcode-cards.no-printer": "Pick a printer in this card's settings.",
-  "gcode-cards.macros.heading": "Shortcuts",
+  "gcode-cards.macros.heading": "Quick actions",
   "gcode-cards.macros.loading": "Loading shortcuts",
   "gcode-cards.macros.empty": "No shortcuts yet. Tick Edit to create some.",
   "gcode-cards.macros.confirm": "Tap again to run",
