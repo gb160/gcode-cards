@@ -36,4 +36,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp out/*-release.zip out/gcode-cards-release.zip
-          gh release create "${GITHUB_REF_NAME}" out/gcode-cards-release.zip --title "${GITHUB_REF_NAME}" --generate-notes
+          # A release made by hand in the GitHub web page already exists: attach to it.
+          gh release create "${GITHUB_REF_NAME}" out/gcode-cards-release.zip --title "${GITHUB_REF_NAME}" --generate-notes \
+            || gh release upload "${GITHUB_REF_NAME}" out/gcode-cards-release.zip --clobber
