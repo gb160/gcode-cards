@@ -2,9 +2,8 @@
   A dashboard card with one tile for each stored G-code preset. Every tile is
   the same small size. A tile runs on one press, with no confirm step; one that
   needs a tool, a number or a percent shows a down arrow after its name, and
-  pressing it opens its picker. Choosing from the last list in the picker runs
-  it; typing a number runs it on Enter. Arrow keys on a closed list only change
-  the choice, and Enter then runs it.
+  pressing it opens its list at once (no second click). Choosing an entry from
+  the last list runs it; typing a number runs it on Enter.
 
   Tiles can be put in order with the Reorder switch: drag a tile by its handle,
   or focus the handle and use the arrow keys. The order is kept in each
@@ -591,14 +590,8 @@
   /** Brings a freshly opened picker into view and into focus. */
   function reveal(node: HTMLElement): void {
     node.scrollIntoView({ block: 'nearest' });
-    node.querySelector<HTMLElement>('select, input')?.focus();
+    node.querySelector<HTMLElement>('input, button')?.focus();
   }
-
-  // True while a list is being changed with the keyboard, which must not run.
-  let viaKeys = false;
-  const noteKey = (event: KeyboardEvent): void => {
-    viaKeys = !['Enter', 'Escape', 'Tab'].includes(event.key);
-  };
 
   function runFrom(preset: Preset): void {
     openName = '';
@@ -775,9 +768,8 @@
                         if (event.key === 'Escape') {
                           openName = '';
                         } else if (event.key === 'Enter' && !event.isComposing) {
-                          // A list still showing its prompt has nothing chosen.
-                          const field = event.target;
-                          if (field instanceof HTMLSelectElement && field.value === '') return;
+                          // Enter on a list entry is that entry's own click.
+                          if (!(event.target instanceof HTMLInputElement)) return;
                           event.preventDefault();
                           runFrom(preset);
                         }
@@ -785,31 +777,27 @@
                     >
                       {#if spec.tool}
                         {@const lastControl = spec.range === undefined && !spec.percent}
-                        <select
-                          class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                        <div
+                          class="flex max-h-60 flex-col gap-0.5 overflow-y-auto"
+                          role="group"
                           aria-label={t('gcode-cards.macros.tool-label', {
                             name: label(preset),
                           })}
-                          value={lastControl ? '' : String(toolOf(preset))}
-                          disabled={running !== '' || blocked(preset)}
-                          onkeydown={noteKey}
-                          onchange={(event) => {
-                            const typed = viaKeys;
-                            viaKeys = false;
-                            if (event.currentTarget.value === '') return;
-                            choice[preset.name] = Number(event.currentTarget.value);
-                            if (lastControl && !typed) runFrom(preset);
-                          }}
                         >
-                          {#if lastControl}
-                            <option value="" disabled>
-                              {t('gcode-cards.macros.pick-tool')}
-                            </option>
-                          {/if}
                           {#each TOOLS as tool (tool)}
-                            <option value={String(tool)}>{optionLabel(tool)}</option>
+                            <button
+                              type="button"
+                              class={`min-h-9 rounded-md px-2 text-left text-sm hover:bg-foreground/10 disabled:opacity-60 ${!lastControl && toolOf(preset) === tool ? 'bg-foreground/15 font-semibold' : ''}`}
+                              disabled={running !== '' || blocked(preset)}
+                              onclick={() => {
+                                choice[preset.name] = tool;
+                                if (lastControl) runFrom(preset);
+                              }}
+                            >
+                              {optionLabel(tool)}
+                            </button>
                           {/each}
-                        </select>
+                        </div>
                       {/if}
                       {#if spec.range !== undefined}
                         <input
@@ -832,29 +820,27 @@
                           }}
                         />
                       {:else if spec.percent}
-                        <select
-                          class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                        <div
+                          class="grid grid-cols-4 gap-1"
+                          role="group"
                           aria-label={t('gcode-cards.macros.percent-label', {
                             name: label(preset),
                           })}
-                          value=""
-                          disabled={running !== '' || blocked(preset)}
-                          onkeydown={noteKey}
-                          onchange={(event) => {
-                            const typed = viaKeys;
-                            viaKeys = false;
-                            if (event.currentTarget.value === '') return;
-                            levels[preset.name] = Number(event.currentTarget.value);
-                            if (!typed) runFrom(preset);
-                          }}
                         >
-                          <option value="" disabled>
-                            {t('gcode-cards.macros.pick-percent')}
-                          </option>
                           {#each PERCENTS as percent (percent)}
-                            <option value={String(percent)}>{percent}%</option>
+                            <button
+                              type="button"
+                              class="min-h-9 rounded-md px-1 text-sm hover:bg-foreground/10 disabled:opacity-60"
+                              disabled={running !== '' || blocked(preset)}
+                              onclick={() => {
+                                levels[preset.name] = percent;
+                                runFrom(preset);
+                              }}
+                            >
+                              {percent}%
+                            </button>
                           {/each}
-                        </select>
+                        </div>
                       {/if}
                     </div>
                   {/if}
