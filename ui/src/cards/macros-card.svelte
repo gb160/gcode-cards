@@ -1,8 +1,10 @@
 <!--
   A dashboard card with one tile for each stored G-code preset. Every tile is
   the same small size. A tile runs on one press, with no confirm step; one that
-  needs a tool or a number shows a down arrow after its name, and pressing it
-  opens its picker with a Run button underneath.
+  needs a tool, a number or a percent shows a down arrow after its name, and
+  pressing it opens its picker. Choosing from the last list in the picker runs
+  it; typing a number runs it on Enter. Arrow keys on a closed list only change
+  the choice, and Enter then runs it.
 
   Tiles can be put in order with the Reorder switch: drag a tile by its handle,
   or focus the handle and use the arrow keys. The order is kept in each
@@ -592,6 +594,12 @@
     node.querySelector<HTMLElement>('select, input')?.focus();
   }
 
+  // True while a list is being changed with the keyboard, which must not run.
+  let viaKeys = false;
+  const noteKey = (event: KeyboardEvent): void => {
+    viaKeys = !['Enter', 'Escape', 'Tab'].includes(event.key);
+  };
+
   function runFrom(preset: Preset): void {
     openName = '';
     void press(preset);
@@ -767,23 +775,37 @@
                         if (event.key === 'Escape') {
                           openName = '';
                         } else if (event.key === 'Enter' && !event.isComposing) {
+                          // A list still showing its prompt has nothing chosen.
+                          const field = event.target;
+                          if (field instanceof HTMLSelectElement && field.value === '') return;
                           event.preventDefault();
                           runFrom(preset);
                         }
                       }}
                     >
                       {#if spec.tool}
+                        {@const lastControl = spec.range === undefined && !spec.percent}
                         <select
                           class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                           aria-label={t('gcode-cards.macros.tool-label', {
                             name: label(preset),
                           })}
-                          value={String(toolOf(preset))}
+                          value={lastControl ? '' : String(toolOf(preset))}
                           disabled={running !== '' || blocked(preset)}
+                          onkeydown={noteKey}
                           onchange={(event) => {
+                            const typed = viaKeys;
+                            viaKeys = false;
+                            if (event.currentTarget.value === '') return;
                             choice[preset.name] = Number(event.currentTarget.value);
+                            if (lastControl && !typed) runFrom(preset);
                           }}
                         >
+                          {#if lastControl}
+                            <option value="" disabled>
+                              {t('gcode-cards.macros.pick-tool')}
+                            </option>
+                          {/if}
                           {#each TOOLS as tool (tool)}
                             <option value={String(tool)}>{optionLabel(tool)}</option>
                           {/each}
@@ -815,23 +837,25 @@
                           aria-label={t('gcode-cards.macros.percent-label', {
                             name: label(preset),
                           })}
-                          value={String(levels[preset.name] ?? 0)}
+                          value=""
                           disabled={running !== '' || blocked(preset)}
+                          onkeydown={noteKey}
                           onchange={(event) => {
+                            const typed = viaKeys;
+                            viaKeys = false;
+                            if (event.currentTarget.value === '') return;
                             levels[preset.name] = Number(event.currentTarget.value);
+                            if (!typed) runFrom(preset);
                           }}
                         >
+                          <option value="" disabled>
+                            {t('gcode-cards.macros.pick-percent')}
+                          </option>
                           {#each PERCENTS as percent (percent)}
                             <option value={String(percent)}>{percent}%</option>
                           {/each}
                         </select>
                       {/if}
-                      <Button
-                        disabled={running !== '' || blocked(preset)}
-                        onclick={() => runFrom(preset)}
-                      >
-                        {t('gcode-cards.macros.run')}
-                      </Button>
                     </div>
                   {/if}
                   {#if reordering}
