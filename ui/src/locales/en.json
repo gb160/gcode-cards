@@ -21,6 +21,7 @@
   "gcode-cards.macros.reorder-handle": "Move {name}",
   "gcode-cards.macros.reorder-hint": "Drag to reorder, or focus and use the arrow keys",
   "gcode-cards.macros.order-saved": "Order saved.",
+  "gcode-cards.macros.run": "Run",
   "gcode-cards.macros.tool-label": "Tool for {name}",
   "gcode-cards.macros.tool-option": "Tool {tool}",
   "gcode-cards.macros.no-temp": "Tool {tool} has no filament temperature. Set its filament on the printer first.",

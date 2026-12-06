@@ -1,7 +1,8 @@
 <!--
   A dashboard card with one tile for each stored G-code preset. Every tile is
-  the same size; a preset that needs a tool or a number carries its picker
-  inside the tile. A tile runs on one press, with no confirm step.
+  the same small size. A tile runs on one press, with no confirm step; one that
+  needs a tool or a number shows a down arrow after its name, and pressing it
+  opens its picker with a Run button underneath.
 
   Tiles can be put in order with the Reorder switch: drag a tile by its handle,
   or focus the handle and use the arrow keys. The order is kept in each
@@ -103,6 +104,8 @@
   // section in the order they are shown.
   let arrangement: Record<string, string[]> = $state({});
   let dragging = $state('');
+  // The tile whose picker is open, if any.
+  let openName = $state('');
   let savingOrder = $state(false);
   let keyTimer: ReturnType<typeof setTimeout> | undefined;
   // Whether a print is in progress, as of the last time it was looked at.
@@ -583,6 +586,17 @@
     keyTimer = setTimeout(() => void saveOrder(section.key), 900);
   }
 
+  /** Brings a freshly opened picker into view and into focus. */
+  function reveal(node: HTMLElement): void {
+    node.scrollIntoView({ block: 'nearest' });
+    node.querySelector<HTMLElement>('select, input')?.focus();
+  }
+
+  function runFrom(preset: Preset): void {
+    openName = '';
+    void press(preset);
+  }
+
   async function press(preset: Preset): Promise<void> {
     if (running !== '') return;
     // The shortcut may only be run when no print is in progress, unless it is
@@ -620,6 +634,15 @@
   }
 </script>
 
+<svelte:window
+  onpointerdown={(event) => {
+    if (openName === '') return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('[data-tile]') !== null) return;
+    openName = '';
+  }}
+/>
+
 <TilePanel
   title={title.trim() === '' ? t('gcode-cards.macros.heading') : title}
 >
@@ -634,6 +657,7 @@
           onchange={(event) => {
             editing = event.currentTarget.checked;
             if (editing) reordering = false;
+            openName = '';
           }}
         />
         {t('gcode-cards.macros.edit-toggle')}
@@ -643,7 +667,10 @@
           type="checkbox"
           checked={reordering}
           disabled={running !== '' || showEditor || savingOrder}
-          onchange={(event) => (reordering = event.currentTarget.checked)}
+          onchange={(event) => {
+            reordering = event.currentTarget.checked;
+            openName = '';
+          }}
         />
         {t('gcode-cards.macros.reorder-toggle')}
       </label>
@@ -700,34 +727,59 @@
                 <div
                   data-tile={preset.name}
                   data-section={section.key}
-                  class={`relative flex min-h-[5.25rem] min-w-0 flex-col overflow-hidden rounded-lg border bg-secondary text-secondary-foreground ${reordering ? 'border-dashed border-muted-foreground' : 'border-input'} ${dragging === preset.name ? 'opacity-50' : ''}`}
+                  class={`relative min-w-0 ${dragging === preset.name ? 'opacity-50' : ''}`}
                 >
                   <button
                     type="button"
-                    class={`flex min-h-10 min-w-0 flex-1 items-center px-3 py-2 text-left text-sm font-semibold hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-60 ${running === preset.name ? 'animate-pulse' : ''} ${reordering ? 'pr-9' : ''}`}
+                    class={`flex min-h-10 w-full min-w-0 items-center gap-1.5 rounded-lg border bg-secondary px-3 py-2 text-left text-sm font-semibold text-secondary-foreground hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-60 ${reordering ? 'border-dashed border-muted-foreground pr-10' : 'border-input'} ${running === preset.name ? 'animate-pulse' : ''}`}
                     disabled={reordering ||
                       (running !== '' && running !== preset.name) ||
                       blocked(preset)}
+                    aria-haspopup={picker ? 'true' : undefined}
+                    aria-expanded={picker ? openName === preset.name : undefined}
                     title={blocked(preset)
                       ? t('gcode-cards.macros.blocked')
                       : preset.summary}
-                    onclick={() => void press(preset)}
+                    onclick={() => {
+                      if (picker) {
+                        openName = openName === preset.name ? '' : preset.name;
+                        if (openName === preset.name) void loadMaterials();
+                      } else {
+                        void press(preset);
+                      }
+                    }}
                   >
-                    <span class="min-w-0 flex-1 truncate capitalize">
+                    <span class="min-w-0 truncate capitalize">
                       {label(preset)}
                     </span>
+                    {#if picker}
+                      <span class="shrink-0 text-xs text-muted-foreground" aria-hidden="true">
+                        {openName === preset.name ? '▴' : '▾'}
+                      </span>
+                    {/if}
                   </button>
-                  {#if picker && spec !== undefined}
-                    <div class="flex gap-1.5 px-2 pb-2">
+                  {#if picker && spec !== undefined && openName === preset.name && !reordering}
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div
+                      class="absolute left-0 top-full z-20 mt-1 flex w-full min-w-44 flex-col gap-1.5 rounded-lg border border-input bg-background p-2 shadow-lg"
+                      use:reveal
+                      onkeydown={(event) => {
+                        if (event.key === 'Escape') {
+                          openName = '';
+                        } else if (event.key === 'Enter' && !event.isComposing) {
+                          event.preventDefault();
+                          runFrom(preset);
+                        }
+                      }}
+                    >
                       {#if spec.tool}
                         <select
-                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                           aria-label={t('gcode-cards.macros.tool-label', {
                             name: label(preset),
                           })}
                           value={String(toolOf(preset))}
-                          disabled={running !== '' || blocked(preset) || reordering}
-                          onfocus={() => void loadMaterials()}
+                          disabled={running !== '' || blocked(preset)}
                           onchange={(event) => {
                             choice[preset.name] = Number(event.currentTarget.value);
                           }}
@@ -744,7 +796,7 @@
                           min={spec.range.min}
                           max={spec.range.max}
                           step="1"
-                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                           placeholder={`${spec.range.min}–${spec.range.max}`}
                           aria-label={t('gcode-cards.macros.value-label', {
                             name: label(preset),
@@ -752,24 +804,19 @@
                             max: spec.range.max,
                           })}
                           value={numbers[preset.name] ?? ''}
-                          disabled={running !== '' || blocked(preset) || reordering}
+                          disabled={running !== '' || blocked(preset)}
                           oninput={(event) => {
                             numbers[preset.name] = event.currentTarget.value;
-                          }}
-                          onkeydown={(event) => {
-                            if (event.key !== 'Enter' || event.isComposing) return;
-                            event.preventDefault();
-                            void press(preset);
                           }}
                         />
                       {:else if spec.percent}
                         <select
-                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          class="min-h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                           aria-label={t('gcode-cards.macros.percent-label', {
                             name: label(preset),
                           })}
                           value={String(levels[preset.name] ?? 0)}
-                          disabled={running !== '' || blocked(preset) || reordering}
+                          disabled={running !== '' || blocked(preset)}
                           onchange={(event) => {
                             levels[preset.name] = Number(event.currentTarget.value);
                           }}
@@ -779,12 +826,18 @@
                           {/each}
                         </select>
                       {/if}
+                      <Button
+                        disabled={running !== '' || blocked(preset)}
+                        onclick={() => runFrom(preset)}
+                      >
+                        {t('gcode-cards.macros.run')}
+                      </Button>
                     </div>
                   {/if}
                   {#if reordering}
                     <button
                       type="button"
-                      class="absolute right-1.5 top-1.5 flex size-7 cursor-grab touch-none items-center justify-center rounded-md bg-foreground/10 text-base leading-none text-muted-foreground hover:bg-foreground/20 active:cursor-grabbing"
+                      class="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-md bg-foreground/10 text-base leading-none text-muted-foreground hover:bg-foreground/20 active:cursor-grabbing"
                       aria-label={t('gcode-cards.macros.reorder-handle', {
                         name: label(preset),
                       })}

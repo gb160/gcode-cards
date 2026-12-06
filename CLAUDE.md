@@ -21,4 +21,4 @@ A custom UI module (Shortcuts, G-code and Live camera cards) for self-hosted Pru
 - No confirmation step on shortcuts (removed in 0.12.0). Enter in a number box runs the shortcut.
 - Do not touch `config.yaml` or `compose.yaml` in the Pi's stack folder unless asked.
 - Tile order is stored in each shortcut's summary as a `[#n]` tag (see `summary-tags.ts`). The editor must keep it when it saves a shortcut. Reorder writes `[#1]`, `[#2]`... to every shortcut of a section.
-- Every tile is the same size; pickers sit inside the tile (0.13.0). Do not go back to buttons of different widths.
+- Every tile is one small uniform size. A shortcut with a picker shows a down arrow after its name and opens its picker (with a Run button) in a popover when pressed (0.13.1). Do not make tiles taller for pickers and do not go back to buttons of different widths.
