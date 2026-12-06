@@ -1,8 +1,11 @@
 <!--
-  A dashboard card with one button for each stored G-code preset.
+  A dashboard card with one tile for each stored G-code preset. Every tile is
+  the same size; a preset that needs a tool or a number carries its picker
+  inside the tile. A tile runs on one press, with no confirm step.
 
-  A preset that only switches heaters off or the steppers off runs at once;
-  any other asks for a second tap, because it heats or moves the machine.
+  Tiles can be put in order with the Reorder switch: drag a tile by its handle,
+  or focus the handle and use the arrow keys. The order is kept in each
+  preset's summary as a [#n] tag, so it is the same on every device.
 
   A preset whose steps use {tool}, {temp} or {cool} is a template. It gets a
   Tool 1 to 8 picker (with the filament set in each tool), and the card fills
@@ -24,11 +27,11 @@
 
   import { heldHost } from '../host';
   import EditorPanel from './editor-panel.svelte';
-  import { presetsStamp } from './presets-stamp.svelte';
+  import { bumpPresets, presetsStamp } from './presets-stamp.svelte';
   import { printerIdOf } from './printer';
-  import { parseSummary } from './summary-tags';
+  import { composeSummary, parseSummary } from './summary-tags';
 
-  let { config, title, size }: CardProps = $props();
+  let { config, title }: CardProps = $props();
 
   const host = heldHost();
   const t = host.t;
@@ -39,6 +42,7 @@
     summary: string;
     section: string;
     live: boolean;
+    order: number | undefined;
     steps: string[];
   };
   type Section = { key: string; heading: string; items: Preset[] };
@@ -93,6 +97,14 @@
   let numbers: Record<string, string> = $state({});
   let levels: Record<string, number> = $state({});
   let editing = $state(false);
+  // Reorder shows a drag handle on every tile and stops the tiles running.
+  let reordering = $state(false);
+  // While a tile is dragged, or its new order is being saved: the names of a
+  // section in the order they are shown.
+  let arrangement: Record<string, string[]> = $state({});
+  let dragging = $state('');
+  let savingOrder = $state(false);
+  let keyTimer: ReturnType<typeof setTimeout> | undefined;
   // Whether a print is in progress, as of the last time it was looked at.
   let printing = $state(false);
   let stopRequested = false;
@@ -101,12 +113,28 @@
   // The card's settings can take the Edit box away, for a wall screen.
   const mayEdit = $derived(config['editable'] !== false);
   const showEditor = $derived(editing && mayEdit);
-  const columns = $derived(size.w >= 6 ? 'grid-cols-3' : 'grid-cols-2');
 
   const byText = (a: string, b: string): number =>
     a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
-  // Sections in order, untagged presets last; buttons in name order inside.
+  const NEVER = 100000;
+  const inOrder = (key: string, list: Preset[]): Preset[] => {
+    const own = arrangement[key];
+    if (own !== undefined) {
+      return list
+        .slice()
+        .sort((a, b) => own.indexOf(a.name) - own.indexOf(b.name));
+    }
+    return list
+      .slice()
+      .sort(
+        (a, b) =>
+          (a.order ?? NEVER) - (b.order ?? NEVER) || byText(a.name, b.name),
+      );
+  };
+
+  // Sections in order, untagged presets last; tiles in their saved order, then
+  // by name for any that were never placed.
   const sections = $derived.by((): Section[] => {
     const groups = new Map<string, Preset[]>();
     for (const preset of presets) {
@@ -123,7 +151,7 @@
         key === ''
           ? t('gcode-cards.macros.other')
           : key.replace(NUMBERING, '').trim() || key,
-      items: (groups.get(key) ?? []).slice().sort((a, b) => byText(a.name, b.name)),
+      items: inOrder(key, groups.get(key) ?? []),
     }));
   });
   // No headings at all while nothing is tagged, as before.
@@ -179,6 +207,7 @@
           summary: tags.text,
           section: tags.section,
           live: tags.live,
+          order: tags.order,
           steps: p.steps ?? [],
         };
       });
@@ -460,6 +489,100 @@
     stopRequested = true;
   };
 
+  /** Writes the shown order of one section back, as [#n] tags. */
+  async function saveOrder(key: string): Promise<void> {
+    const names = arrangement[key];
+    if (names === undefined) return;
+    savingOrder = true;
+    result = '';
+    thrown = undefined;
+    try {
+      for (const [index, name] of names.entries()) {
+        const place = index + 1;
+        if (presets.find((p) => p.name === name)?.order === place) continue;
+        // The version token covers every stored preset, so it is read afresh
+        // before each write.
+        const out = await host.client.listGcodePresets({}, host.signal);
+        const hit = (out.items ?? []).find((p) => p.name === name);
+        if (hit === undefined) continue;
+        const tags = parseSummary(hit.summary ?? '');
+        await host.client.putGcodePreset(
+          {
+            path: { name },
+            header: { 'If-Match': `"${hit.version}"` },
+            body: {
+              models: hit.models ?? [],
+              steps: hit.steps ?? [],
+              summary: composeSummary({ ...tags, order: place }),
+              ...(hit.force !== undefined ? { force: hit.force } : {}),
+            },
+          },
+          host.signal,
+        );
+      }
+      result = t('gcode-cards.macros.order-saved');
+      bumpPresets();
+    } catch (error) {
+      if (!host.signal.aborted) thrown = error;
+    } finally {
+      await load();
+      delete arrangement[key];
+      savingOrder = false;
+    }
+  }
+
+  function startDrag(event: PointerEvent, section: Section, preset: Preset): void {
+    if (savingOrder || event.button > 0) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    dragging = preset.name;
+    arrangement[section.key] = section.items.map((item) => item.name);
+  }
+
+  function moveDrag(event: PointerEvent, section: Section): void {
+    if (dragging === '') return;
+    const over = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-tile]');
+    if (over === null || over === undefined) return;
+    if (over.dataset['section'] !== section.key) return;
+    const target = over.dataset['tile'] ?? '';
+    const before = arrangement[section.key] ?? [];
+    if (target === '' || target === dragging || !before.includes(target)) return;
+    const forward = before.indexOf(dragging) < before.indexOf(target);
+    const names = before.filter((name) => name !== dragging);
+    names.splice(names.indexOf(target) + (forward ? 1 : 0), 0, dragging);
+    arrangement[section.key] = names;
+  }
+
+  function endDrag(section: Section): void {
+    if (dragging === '') return;
+    dragging = '';
+    void saveOrder(section.key);
+  }
+
+  // Arrow keys on a handle move its tile by one place; the save waits for the
+  // last key press.
+  function nudge(event: KeyboardEvent, section: Section, preset: Preset): void {
+    const step =
+      event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+        ? -1
+        : event.key === 'ArrowRight' || event.key === 'ArrowDown'
+          ? 1
+          : 0;
+    if (step === 0 || savingOrder) return;
+    event.preventDefault();
+    const names = (arrangement[section.key] ?? section.items.map((i) => i.name)).slice();
+    const from = names.indexOf(preset.name);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= names.length) return;
+    names.splice(from, 1);
+    names.splice(to, 0, preset.name);
+    arrangement[section.key] = names;
+    clearTimeout(keyTimer);
+    keyTimer = setTimeout(() => void saveOrder(section.key), 900);
+  }
+
   async function press(preset: Preset): Promise<void> {
     if (running !== '') return;
     // The shortcut may only be run when no print is in progress, unless it is
@@ -502,15 +625,29 @@
 >
   {#snippet trailing()}
     {#if mayEdit && printerId !== ''}
+      <div class="flex items-center gap-3">
       <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
         <input
           type="checkbox"
           checked={editing}
           disabled={running !== ''}
-          onchange={(event) => (editing = event.currentTarget.checked)}
+          onchange={(event) => {
+            editing = event.currentTarget.checked;
+            if (editing) reordering = false;
+          }}
         />
         {t('gcode-cards.macros.edit-toggle')}
       </label>
+      <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={reordering}
+          disabled={running !== '' || showEditor || savingOrder}
+          onchange={(event) => (reordering = event.currentTarget.checked)}
+        />
+        {t('gcode-cards.macros.reorder-toggle')}
+      </label>
+      </div>
     {/if}
   {/snippet}
   {#if printerId === ''}
@@ -522,7 +659,7 @@
       aria-label={t('gcode-cards.macros.loading')}
     />
   {:else}
-    <div class="min-h-0 flex-1 overflow-y-auto pb-1">
+    <div class="min-h-0 flex-1 overflow-y-auto pt-1">
     {#if showEditor}
       <EditorPanel {printerId} />
     {:else}
@@ -550,106 +687,119 @@
                 {section.heading}
               </h3>
             {/if}
-            <div class={`grid ${columns} gap-2`}>
-        {#each section.items as preset (preset.name)}
-          {#if isTemplate(preset)}
-            {@const spec = specOf(preset)}
             <div
-              class={spec.tool
-                ? 'col-span-full flex items-stretch gap-2'
-                : 'flex items-stretch gap-2'}
+              class="grid gap-2"
+              style="grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr))"
             >
-              <Button
-                class="min-w-0 flex-1"
-                variant="secondary"
-                pending={running === preset.name}
-                disabled={(running !== '' && running !== preset.name) || blocked(preset)}
-                title={blocked(preset) ? t('gcode-cards.macros.blocked') : preset.summary}
-                onclick={() => void press(preset)}
-              >
-                <span class="flex min-w-0 flex-col items-center text-center">
-                  <span class="max-w-full truncate capitalize">
-                    {label(preset)}
-                  </span>
-                </span>
-              </Button>
-              {#if spec.tool}
-                <select
-                  class="min-h-9 max-w-[55%] shrink-0 rounded-md border border-input bg-background px-2 text-sm"
-                  aria-label={t('gcode-cards.macros.tool-label', {
-                    name: label(preset),
-                  })}
-                  value={String(toolOf(preset))}
-                  disabled={running !== '' || blocked(preset)}
-                  onfocus={() => void loadMaterials()}
-                  onchange={(event) => {
-                    choice[preset.name] = Number(event.currentTarget.value);
-                  }}
+              {#each section.items as preset (preset.name)}
+                {@const template = isTemplate(preset)}
+                {@const spec = template ? specOf(preset) : undefined}
+                {@const picker =
+                  spec !== undefined &&
+                  (spec.tool || spec.range !== undefined || spec.percent)}
+                <div
+                  data-tile={preset.name}
+                  data-section={section.key}
+                  class={`relative flex min-h-[5.25rem] min-w-0 flex-col overflow-hidden rounded-lg border bg-secondary text-secondary-foreground ${reordering ? 'border-dashed border-muted-foreground' : 'border-input'} ${dragging === preset.name ? 'opacity-50' : ''}`}
                 >
-                  {#each TOOLS as tool (tool)}
-                    <option value={String(tool)}>{optionLabel(tool)}</option>
-                  {/each}
-                </select>
-              {/if}
-              {#if spec.range !== undefined}
-                <input
-                  type="number"
-                  inputmode="numeric"
-                  min={spec.range.min}
-                  max={spec.range.max}
-                  step="1"
-                  class="min-h-9 w-24 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
-                  placeholder={`${spec.range.min}–${spec.range.max}`}
-                  aria-label={t('gcode-cards.macros.value-label', {
-                    name: label(preset),
-                    min: spec.range.min,
-                    max: spec.range.max,
-                  })}
-                  value={numbers[preset.name] ?? ''}
-                  disabled={running !== '' || blocked(preset)}
-                  oninput={(event) => {
-                    numbers[preset.name] = event.currentTarget.value;
-                  }}
-                  onkeydown={(event) => {
-                    if (event.key !== 'Enter' || event.isComposing) return;
-                    event.preventDefault();
-                    void press(preset);
-                  }}
-                />
-              {:else if spec.percent}
-                <select
-                  class="min-h-9 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
-                  aria-label={t('gcode-cards.macros.percent-label', {
-                    name: label(preset),
-                  })}
-                  value={String(levels[preset.name] ?? 0)}
-                  disabled={running !== '' || blocked(preset)}
-                  onchange={(event) => {
-                    levels[preset.name] = Number(event.currentTarget.value);
-                  }}
-                >
-                  {#each PERCENTS as percent (percent)}
-                    <option value={String(percent)}>{percent}%</option>
-                  {/each}
-                </select>
-              {/if}
-            </div>
-          {:else}
-            <Button
-              variant="secondary"
-              pending={running === preset.name}
-              disabled={(running !== '' && running !== preset.name) || blocked(preset)}
-              title={blocked(preset) ? t('gcode-cards.macros.blocked') : preset.summary}
-              onclick={() => void press(preset)}
-            >
-              <span class="flex min-w-0 flex-col items-start text-left">
-                <span class="max-w-full truncate capitalize">
-                  {label(preset)}
-                </span>
-              </span>
-            </Button>
-          {/if}
-        {/each}
+                  <button
+                    type="button"
+                    class={`flex min-h-10 min-w-0 flex-1 items-center px-3 py-2 text-left text-sm font-semibold hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-60 ${running === preset.name ? 'animate-pulse' : ''} ${reordering ? 'pr-9' : ''}`}
+                    disabled={reordering ||
+                      (running !== '' && running !== preset.name) ||
+                      blocked(preset)}
+                    title={blocked(preset)
+                      ? t('gcode-cards.macros.blocked')
+                      : preset.summary}
+                    onclick={() => void press(preset)}
+                  >
+                    <span class="min-w-0 flex-1 truncate capitalize">
+                      {label(preset)}
+                    </span>
+                  </button>
+                  {#if picker && spec !== undefined}
+                    <div class="flex gap-1.5 px-2 pb-2">
+                      {#if spec.tool}
+                        <select
+                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          aria-label={t('gcode-cards.macros.tool-label', {
+                            name: label(preset),
+                          })}
+                          value={String(toolOf(preset))}
+                          disabled={running !== '' || blocked(preset) || reordering}
+                          onfocus={() => void loadMaterials()}
+                          onchange={(event) => {
+                            choice[preset.name] = Number(event.currentTarget.value);
+                          }}
+                        >
+                          {#each TOOLS as tool (tool)}
+                            <option value={String(tool)}>{optionLabel(tool)}</option>
+                          {/each}
+                        </select>
+                      {/if}
+                      {#if spec.range !== undefined}
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min={spec.range.min}
+                          max={spec.range.max}
+                          step="1"
+                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          placeholder={`${spec.range.min}–${spec.range.max}`}
+                          aria-label={t('gcode-cards.macros.value-label', {
+                            name: label(preset),
+                            min: spec.range.min,
+                            max: spec.range.max,
+                          })}
+                          value={numbers[preset.name] ?? ''}
+                          disabled={running !== '' || blocked(preset) || reordering}
+                          oninput={(event) => {
+                            numbers[preset.name] = event.currentTarget.value;
+                          }}
+                          onkeydown={(event) => {
+                            if (event.key !== 'Enter' || event.isComposing) return;
+                            event.preventDefault();
+                            void press(preset);
+                          }}
+                        />
+                      {:else if spec.percent}
+                        <select
+                          class="min-h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                          aria-label={t('gcode-cards.macros.percent-label', {
+                            name: label(preset),
+                          })}
+                          value={String(levels[preset.name] ?? 0)}
+                          disabled={running !== '' || blocked(preset) || reordering}
+                          onchange={(event) => {
+                            levels[preset.name] = Number(event.currentTarget.value);
+                          }}
+                        >
+                          {#each PERCENTS as percent (percent)}
+                            <option value={String(percent)}>{percent}%</option>
+                          {/each}
+                        </select>
+                      {/if}
+                    </div>
+                  {/if}
+                  {#if reordering}
+                    <button
+                      type="button"
+                      class="absolute right-1.5 top-1.5 flex size-7 cursor-grab touch-none items-center justify-center rounded-md bg-foreground/10 text-base leading-none text-muted-foreground hover:bg-foreground/20 active:cursor-grabbing"
+                      aria-label={t('gcode-cards.macros.reorder-handle', {
+                        name: label(preset),
+                      })}
+                      title={t('gcode-cards.macros.reorder-hint')}
+                      onpointerdown={(event) => startDrag(event, section, preset)}
+                      onpointermove={(event) => moveDrag(event, section)}
+                      onpointerup={() => endDrag(section)}
+                      onpointercancel={() => endDrag(section)}
+                      onkeydown={(event) => nudge(event, section, preset)}
+                    >
+                      ⠿
+                    </button>
+                  {/if}
+                </div>
+              {/each}
             </div>
           </div>
         {/each}

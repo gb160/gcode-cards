@@ -33,6 +33,7 @@
     steps: string[];
     models: string[];
     live: boolean;
+    order: number | undefined;
     force: boolean | undefined;
     version: string;
   };
@@ -95,6 +96,7 @@
       section: tags.section,
       summary: tags.text,
       live: tags.live,
+      order: tags.order,
       steps: p.steps ?? [],
       models: p.models ?? [],
       force: p.force,
@@ -244,7 +246,12 @@
       return { error: t('gcode-cards.editor.bad-section-live') };
     }
     const summary = f.summary.replace(/\s+/g, ' ').trim();
-    const full = composeSummary({ section, live: f.live, text: summary });
+    const full = composeSummary({
+      section,
+      live: f.live,
+      order: f.original?.order,
+      text: summary,
+    });
     const keep = f.original?.models ?? [];
     const pin = keep.length > 0 ? keep : deviceModel !== '' ? [deviceModel] : [];
     const body: { models: string[]; steps: string[]; summary: string; force?: boolean } = {

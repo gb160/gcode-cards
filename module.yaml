@@ -2,7 +2,7 @@
 # A UI-only module: one browser bundle the host verifies and serves, no process.
 name: gcode-cards
 kind: asset
-version: 0.12.3
+version: 0.13.0
 license: MIT
 require:
   core: ">=0.0.1-alpha.8"
@@ -25,8 +25,8 @@ ui:
             label: Printer
       - id: macros
         title: Quick actions
-        description: "Stored G-code shortcuts as buttons, grouped by [Section] tags, with tool, number and % inputs. Tick Edit to change them."
-        size: {w: 4, h: 4}
+        description: "Stored G-code shortcuts as buttons, grouped by [Section] tags, with tool, number and % inputs. Tick Edit to change them, Reorder to drag them into order."
+        size: {w: 4, h: 6}
         least: {w: 3, h: 2}
         settings:
           - key: printer

@@ -92,7 +92,7 @@
   {#if printerId === ''}
     <p class="text-sm text-muted-foreground">{t('gcode-cards.no-printer')}</p>
   {:else}
-    <div class="min-h-0 flex-1 overflow-y-auto pb-1">
+    <div class="min-h-0 flex-1 overflow-y-auto">
     <div class="flex gap-2">
       <Input
         value={line}

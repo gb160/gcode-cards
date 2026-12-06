@@ -20,3 +20,5 @@ A custom UI module (Shortcuts, G-code and Live camera cards) for self-hosted Pru
 - Shortcut rows must not wrap text (rejected in 0.5.0); keep labels on one line and give the row the full width instead.
 - No confirmation step on shortcuts (removed in 0.12.0). Enter in a number box runs the shortcut.
 - Do not touch `config.yaml` or `compose.yaml` in the Pi's stack folder unless asked.
+- Tile order is stored in each shortcut's summary as a `[#n]` tag (see `summary-tags.ts`). The editor must keep it when it saves a shortcut. Reorder writes `[#1]`, `[#2]`... to every shortcut of a section.
+- Every tile is the same size; pickers sit inside the tile (0.13.0). Do not go back to buttons of different widths.
