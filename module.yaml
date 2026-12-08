@@ -2,7 +2,7 @@
 # A UI-only module: one browser bundle the host verifies and serves, no process.
 name: gcode-cards
 kind: asset
-version: 0.13.3
+version: 0.14.0
 license: MIT
 require:
   core: ">=0.0.1-alpha.8"
@@ -49,3 +49,16 @@ ui:
             kind: switch
             label: Start playing by itself
             default: false
+      - id: status
+        title: Printer status
+        description: One printer in large type, kept live. Percent complete and time left first, then temperatures, position, speed and tools. It dims and says so when data stops arriving.
+        size: {w: 4, h: 7}
+        least: {w: 3, h: 5}
+        settings:
+          - key: printer
+            kind: printer
+            label: Printer
+          - key: tools
+            kind: switch
+            label: Show the tool strip
+            default: true
