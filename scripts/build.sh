@@ -26,7 +26,13 @@ DEST="$CONNECT/extensions/gcode-cards"
 rm -rf "$DEST"
 mkdir -p "$DEST"
 tar --exclude=.git --exclude=.connect --exclude=node_modules --exclude=dist --exclude=out -C "$HERE" -cf - . | tar -C "$DEST" -xf -
-trap 'rm -rf "$DEST"' EXIT
+CHECK="$CONNECT/cmd/check-gcode-manifest"
+trap 'rm -rf "$DEST" "$CHECK"' EXIT
+
+# Would Prusa Connect accept the manifest? (A bad setting key once hid an update.)
+mkdir -p "$CHECK"
+cp "$HERE/scripts/check-manifest/main.go" "$CHECK/main.go"
+(cd "$CONNECT" && go run ./cmd/check-gcode-manifest "$DEST/module.yaml")
 
 (cd "$DEST/ui" && pnpm install --frozen-lockfile && pnpm run check:svelte && pnpm run build)
 
