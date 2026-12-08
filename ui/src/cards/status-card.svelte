@@ -8,7 +8,7 @@
   stamps stop, the numbers dim and the card says how long it has been quiet.
 -->
 <script lang="ts">
-  import { TilePanel } from '@prusa/connect-ui/primitives';
+  import { Badge, TilePanel } from '@prusa/connect-ui/primitives';
   import type { CardProps } from '@prusa/connect-ui/slots';
   import { onDestroy, onMount } from 'svelte';
 
@@ -115,19 +115,53 @@
     snapshot?.job?.display_name === '' ? undefined : snapshot?.job?.display_name,
   );
 
-  const TONE: Record<string, string> = {
-    PRINTING: 'bg-blue-500/20 text-blue-300',
-    PAUSED: 'bg-amber-500/20 text-amber-300',
-    IDLE: 'bg-teal-500/20 text-teal-300',
-    READY: 'bg-teal-500/20 text-teal-300',
-    FINISHED: 'bg-emerald-500/20 text-emerald-300',
-    ERROR: 'bg-red-500/25 text-red-300',
-    ATTENTION: 'bg-amber-500/20 text-amber-300',
-    OFFLINE: 'bg-muted text-muted-foreground',
-  };
-  const tone = $derived(
-    offline ? TONE['OFFLINE'] : (TONE[stateWord] ?? 'bg-muted text-muted-foreground'),
+  // The badge a state wears, the same as the stock printer card draws it.
+  const BADGE = {
+    PRINTING: 'stateActive',
+    BUSY: 'stateBusy',
+    MANIPULATING: 'stateMoving',
+    READY: 'stateReady',
+    FINISHED: 'stateFinished',
+    STOPPED: 'stateStopped',
+    PAUSED: 'statePaused',
+    ATTENTION: 'stateAttention',
+    ERROR: 'stateFault',
+    IDLE: 'stateIdle',
+  } as const;
+  const badge = $derived(
+    offline
+      ? ('stateOffline' as const)
+      : (BADGE[stateWord as keyof typeof BADGE] ?? ('stateQuiet' as const)),
   );
+
+  // Connect keeps a tool's filament colour in this browser, under the key its
+  // own printer page writes. The printer never reports it, so a tool shows a
+  // colour here only once one was picked on that page, in this browser.
+  const COLORS: Record<string, string> = {
+    red: '#BD013C', brown: '#703C31', purple: '#6C328C', cyan: '#007BBF',
+    blue: '#014598', teal: '#00766E', darkGreen: '#006940', green: '#70C140',
+    beige: '#B5A37B', yellow: '#FFF968', amber: '#FEA000', orange: '#FA6418',
+    gray: '#808080', darkGray: '#4B4B4B', black: '#000000', white: '#FFFFFF',
+    lightGray: '#E1E1E1', silver: '#A0A0A0',
+  };
+  let swatches: Record<number, string> = $state({});
+  $effect(() => {
+    void readAt;
+    const id = printerId;
+    const next: Record<number, string> = {};
+    for (const n of TOOL_NUMBERS) {
+      try {
+        const name = globalThis.localStorage?.getItem(
+          `prusa.prusa-connect.filament-color:${JSON.stringify([id, toolId(n)])}`,
+        );
+        const hex = name === null || name === undefined ? undefined : COLORS[name];
+        if (hex !== undefined) next[n] = hex;
+      } catch {
+        // No storage in this browser: no colours.
+      }
+    }
+    swatches = next;
+  });
   const stateText = $derived(offline ? 'OFFLINE' : stateWord === '' ? '—' : stateWord);
 
   const duration = (seconds: number): string => {
@@ -269,9 +303,7 @@
     <div class="@container/status flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-1">
       <div class="flex items-center justify-between gap-2">
         <span class="min-w-0 truncate text-lg font-bold">{snapshot.name}</span>
-        <span class={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-bold tracking-wide ${tone}`}>
-          {stateText}
-        </span>
+        <Badge size="md" variant={badge} class="shrink-0">{stateText}</Badge>
       </div>
 
       <div class="flex items-center justify-between gap-2 text-xs">
@@ -310,7 +342,7 @@
       <div class={`flex flex-col items-center gap-4 @md/status:flex-row @md/status:items-center ${old ? 'opacity-45' : ''}`}>
         <div class="relative size-[9.5rem] shrink-0">
           <svg viewBox="0 0 150 150" class="size-full -rotate-90" aria-hidden="true">
-            <circle cx="75" cy="75" r={RING} fill="none" class="stroke-muted" stroke-width="12" />
+            <circle cx="75" cy="75" r={RING} fill="none" class="stroke-foreground/15" stroke-width="12" />
             {#if printing && progress !== undefined}
               <circle
                 cx="75"
@@ -404,6 +436,10 @@
               title={deg(reading(toolKey(tool, 'nozzle_temp')))}
             >
               T{tool}{materialOf(tool) === '' ? '' : ` ${materialOf(tool)}`}
+              <span
+                class="mx-1 mt-1 block h-1.5 rounded-full ring-1 ring-foreground/20"
+                style={`background:${swatches[tool] ?? 'transparent'}`}
+              ></span>
             </div>
           {/each}
         </div>

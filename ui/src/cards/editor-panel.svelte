@@ -285,7 +285,11 @@
     saving = true;
     try {
       const header: { 'If-Match'?: string; 'If-None-Match'?: string } = {};
-      if (current.original === undefined) {
+      // A new name is a new shortcut: it is written first, and the old one is
+      // removed only once that has worked, so a failure loses nothing.
+      const renamed =
+        current.original !== undefined && built.name !== current.original.name;
+      if (current.original === undefined || renamed) {
         header['If-None-Match'] = '*';
       } else {
         header['If-Match'] = `"${await freshVersion(current.original.name)}"`;
@@ -302,6 +306,16 @@
       if (dryRun) {
         notice = t('gcode-cards.editor.checked');
       } else {
+        if (renamed && current.original !== undefined) {
+          const old = current.original.name;
+          await host.client.deleteGcodePreset(
+            {
+              path: { name: old },
+              header: { 'If-Match': `"${await freshVersion(old)}"` },
+            },
+            host.signal,
+          );
+        }
         notice = t('gcode-cards.editor.saved', { name: built.name });
         form = undefined;
         await load();
@@ -411,14 +425,15 @@
             <Input
               value={f.name}
               oninput={(event) => (f.name = event.currentTarget.value)}
-              disabled={f.original !== undefined}
               class="font-mono"
               autocomplete="off"
               autocapitalize="none"
               spellcheck={false}
             />
             <span class="text-xs text-muted-foreground">
-              {t('gcode-cards.editor.name-hint')}
+              {f.original === undefined
+                ? t('gcode-cards.editor.name-hint')
+                : t('gcode-cards.editor.rename-hint')}
             </span>
           </label>
 

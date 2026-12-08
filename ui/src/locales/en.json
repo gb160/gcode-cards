@@ -36,6 +36,7 @@
   "gcode-cards.macros.stopped-at": "{name} stopped at step {step} of {total}: {reason}. Check the tool and the heater.",
   "gcode-cards.macros.done-tool": "{name}, tool {tool} at {temp}°C: {done} of {total} lines accepted.",
   "gcode-cards.editor.new": "New shortcut",
+  "gcode-cards.editor.rename-hint": "Changing the name saves the shortcut under the new name and removes the old one.",
   "gcode-cards.editor.edit": "Edit",
   "gcode-cards.editor.delete": "Delete",
   "gcode-cards.editor.delete-confirm": "Tap again to delete",
