@@ -2,7 +2,7 @@
 # A UI-only module: one browser bundle the host verifies and serves, no process.
 name: gcode-cards
 kind: asset
-version: 0.14.2
+version: 0.14.3
 license: MIT
 require:
   core: ">=0.0.1-alpha.8"

@@ -324,10 +324,10 @@
               : t('gcode-cards.status.last', { name: jobName })}
         </span>
         <span
-          class={`flex shrink-0 items-center gap-1.5 tabular-nums ${old ? 'text-amber-400' : 'text-muted-foreground'}`}
+          class={`flex shrink-0 items-center gap-1.5 tabular-nums ${old ? 'text-[#fbbf24]' : 'text-muted-foreground'}`}
           role="status"
         >
-          <span class={`size-2 rounded-full ${old ? 'bg-amber-400' : connecting ? 'bg-muted-foreground' : 'bg-emerald-400'}`}></span>
+          <span class={`size-2 rounded-full ${old ? 'bg-[#fbbf24]' : connecting ? 'bg-muted-foreground' : 'bg-[#4ade80]'}`}></span>
           {#if connecting}
             {t('gcode-cards.status.connecting')}
           {:else if quiet || failed}
@@ -341,7 +341,7 @@
       </div>
 
       {#if offline || quiet || failed}
-        <p class="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-sm text-amber-300" role="alert">
+        <p class="rounded-md border border-[#f59e0b66] bg-[#f59e0b1a] px-2.5 py-1.5 text-sm text-[#fcd34d]" role="alert">
           {offline
             ? t('gcode-cards.status.offline-note')
             : t('gcode-cards.status.stale-note')}
@@ -379,7 +379,7 @@
           <span class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('gcode-cards.status.timeleft')}
           </span>
-          <span class="text-5xl font-extrabold tabular-nums leading-none whitespace-nowrap">
+          <span class="text-4xl font-extrabold tabular-nums leading-none whitespace-nowrap">
             {remaining === undefined ? '—' : duration(remaining)}
           </span>
           <span class="mt-1.5 text-sm text-muted-foreground">
