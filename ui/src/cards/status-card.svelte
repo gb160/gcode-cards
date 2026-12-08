@@ -366,23 +366,26 @@
               />
             {/if}
           </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <div class="absolute inset-0 grid grid-rows-[1fr_auto_1fr] justify-items-center">
+            <span></span>
             <span class="text-4xl font-extrabold tabular-nums leading-none">
               {printing && progress !== undefined ? `${progress}%` : t('gcode-cards.status.idle')}
             </span>
-            <span class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <span class="mt-1.5 self-start text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {printing ? t('gcode-cards.status.complete') : t('gcode-cards.status.ready')}
             </span>
           </div>
         </div>
-        <div class="flex min-w-0 flex-col items-center text-center @md/status:items-start @md/status:text-left">
-          <span class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <!-- The big number sits in the middle row of a box as tall as the ring,
+             so it shares the ring number's centre line. -->
+        <div class="grid min-w-0 grid-rows-[auto_auto_auto] justify-items-center text-center @md/status:h-[9.5rem] @md/status:grid-rows-[1fr_auto_1fr] @md/status:justify-items-start @md/status:text-left">
+          <span class="mb-1.5 self-end text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('gcode-cards.status.timeleft')}
           </span>
           <span class="text-4xl font-extrabold tabular-nums leading-none whitespace-nowrap">
             {remaining === undefined ? '—' : duration(remaining)}
           </span>
-          <span class="mt-1.5 text-sm text-muted-foreground">
+          <span class="mt-1.5 self-start text-sm text-muted-foreground">
             {remaining === undefined
               ? t('gcode-cards.status.nojob')
               : t('gcode-cards.status.endsat', { time: endsAt })}
