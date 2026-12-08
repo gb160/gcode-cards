@@ -34,6 +34,11 @@
 
   const printerId = $derived(printerIdOf(host, config));
   const showTools = $derived(config['tools'] !== false);
+  // Each stat tile can be switched off in the card's settings; all on by default.
+  const shows = (key: string): boolean => config[key] !== false;
+  const anyStat = $derived(
+    ['nozzle', 'bed', 'chamber', 'z', 'speed', 'flow', 'chamber-fan'].some((k) => config[k] !== false),
+  );
 
   let snapshot: Device | undefined = $state();
   // Readings from the stream that are newer than the snapshot.
@@ -393,7 +398,9 @@
         </div>
       </div>
 
+      {#if anyStat}
       <div class={`grid grid-cols-2 gap-2 @md/status:grid-cols-3 ${old ? 'opacity-45' : ''}`}>
+        {#if shows('nozzle')}
         <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {shownTool === undefined
@@ -404,13 +411,16 @@
             {deg(reading(nozzlePath))}<span class="text-sm font-medium text-muted-foreground"> / {target(nozzleGoal)}</span>
           </div>
         </div>
+        {/if}
+        {#if shows('bed')}
         <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.bed')}</div>
           <div class="mt-1 text-2xl font-bold tabular-nums">
             {deg(reading('/temperature/bed'))}<span class="text-sm font-medium text-muted-foreground"> / {target('/temperature/bed_target')}</span>
           </div>
         </div>
-        {#if hasChamber}
+        {/if}
+        {#if hasChamber && shows('chamber')}
           <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
             <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.chamber')}</div>
             <div class="mt-1 text-2xl font-bold tabular-nums">
@@ -418,27 +428,34 @@
             </div>
           </div>
         {/if}
+        {#if shows('z')}
         <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.z')}</div>
           <div class="mt-1 text-2xl font-bold tabular-nums">
             {reading('/axis/z') === undefined ? '—' : (reading('/axis/z') ?? 0).toFixed(1)}<span class="text-sm font-medium text-muted-foreground"> mm</span>
           </div>
         </div>
+        {/if}
+        {#if shows('speed')}
         <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.speed')}</div>
           <div class="mt-1 text-2xl font-bold tabular-nums">{percent('/speed')}</div>
         </div>
+        {/if}
+        {#if shows('flow')}
         <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
           <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.flow')}</div>
           <div class="mt-1 text-2xl font-bold tabular-nums">{percent('/flow')}</div>
         </div>
-        {#if chamberFan !== undefined}
+        {/if}
+        {#if chamberFan !== undefined && shows('chamber-fan')}
           <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
             <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.chamber-fan')}</div>
             <div class="mt-1 text-2xl font-bold tabular-nums">{chamberFan}</div>
           </div>
         {/if}
       </div>
+      {/if}
 
       {#if showTools && tools.length > 1}
         <div class={`grid grid-cols-4 gap-1.5 @md/status:grid-cols-8 ${old ? 'opacity-45' : ''}`}>

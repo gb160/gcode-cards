@@ -2,7 +2,7 @@
 # A UI-only module: one browser bundle the host verifies and serves, no process.
 name: gcode-cards
 kind: asset
-version: 0.14.4
+version: 0.15.0
 license: MIT
 require:
   core: ">=0.0.1-alpha.8"
@@ -61,4 +61,32 @@ ui:
           - key: tools
             kind: switch
             label: Show the tool strip
+            default: true
+          - key: nozzle
+            kind: switch
+            label: Show the nozzle temperature
+            default: true
+          - key: bed
+            kind: switch
+            label: Show the bed temperature
+            default: true
+          - key: chamber
+            kind: switch
+            label: Show the chamber temperature (if the printer has one)
+            default: true
+          - key: z
+            kind: switch
+            label: Show the Z height
+            default: true
+          - key: speed
+            kind: switch
+            label: Show the speed
+            default: true
+          - key: flow
+            kind: switch
+            label: Show the flow
+            default: true
+          - key: chamber-fan
+            kind: switch
+            label: Show the chamber fan (if reported)
             default: true
