@@ -134,9 +134,12 @@
       : (BADGE[stateWord as keyof typeof BADGE] ?? ('stateQuiet' as const)),
   );
 
-  // Connect keeps a tool's filament colour in this browser, under the key its
-  // own printer page writes. The printer never reports it, so a tool shows a
-  // colour here only once one was picked on that page, in this browser.
+  // A tool's filament colour comes from the printer first: it reports the
+  // material's primary colour as #rrggbb or #rrggbbaa. Where it reports none,
+  // the colour picked on Connect's own printer page is used; Connect keeps
+  // that one in this browser.
+  const REPORTED_COLOR = 'material_package_instance/package/material/primary_color/color_rgba';
+  const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
   const COLORS: Record<string, string> = {
     red: '#BD013C', brown: '#703C31', purple: '#6C328C', cyan: '#007BBF',
     blue: '#014598', teal: '#00766E', darkGreen: '#006940', green: '#70C140',
@@ -147,9 +150,15 @@
   let swatches: Record<number, string> = $state({});
   $effect(() => {
     void readAt;
+    void frameAt;
     const id = printerId;
     const next: Record<number, string> = {};
     for (const n of TOOL_NUMBERS) {
+      const reported = value(toolKey(n, REPORTED_COLOR));
+      if (typeof reported === 'string' && HEX.test(reported)) {
+        next[n] = reported;
+        continue;
+      }
       try {
         const name = globalThis.localStorage?.getItem(
           `prusa.prusa-connect.filament-color:${JSON.stringify([id, toolId(n)])}`,
