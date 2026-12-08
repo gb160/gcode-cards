@@ -2,7 +2,7 @@
 # A UI-only module: one browser bundle the host verifies and serves, no process.
 name: gcode-cards
 kind: asset
-version: 0.15.0
+version: 0.15.1
 license: MIT
 require:
   core: ">=0.0.1-alpha.8"
@@ -86,7 +86,7 @@ ui:
             kind: switch
             label: Show the flow
             default: true
-          - key: chamber-fan
+          - key: chamber_fan
             kind: switch
             label: Show the chamber fan (if reported)
             default: true

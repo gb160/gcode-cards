@@ -37,7 +37,7 @@
   // Each stat tile can be switched off in the card's settings; all on by default.
   const shows = (key: string): boolean => config[key] !== false;
   const anyStat = $derived(
-    ['nozzle', 'bed', 'chamber', 'z', 'speed', 'flow', 'chamber-fan'].some((k) => config[k] !== false),
+    ['nozzle', 'bed', 'chamber', 'z', 'speed', 'flow', 'chamber_fan'].some((k) => config[k] !== false),
   );
 
   let snapshot: Device | undefined = $state();
@@ -448,7 +448,7 @@
           <div class="mt-1 text-2xl font-bold tabular-nums">{percent('/flow')}</div>
         </div>
         {/if}
-        {#if chamberFan !== undefined && shows('chamber-fan')}
+        {#if chamberFan !== undefined && shows('chamber_fan')}
           <div class="rounded-lg border border-input bg-secondary px-2.5 py-2">
             <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('gcode-cards.status.chamber-fan')}</div>
             <div class="mt-1 text-2xl font-bold tabular-nums">{chamberFan}</div>
